@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AppDatabase {
   static final AppDatabase _instance = AppDatabase._internal();
@@ -17,6 +19,12 @@ class AppDatabase {
   }
 
   Future<Database> _initDatabase() async {
+    // If running on desktop (Windows / Linux), initialize ffi factory
+    if (Platform.isWindows || Platform.isLinux) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+
     final docsDir = await getApplicationDocumentsDirectory();
     final dbPath = p.join(docsDir.path, 'sadid_app_v1.db');
 
