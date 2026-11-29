@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
   <defs>
     <!-- Background Gradient -->
     <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
@@ -36,11 +36,11 @@
   <rect x="56" y="56" width="400" height="400" rx="90" fill="url(#cardGrad)" stroke="url(#borderGrad)" stroke-width="4" filter="url(#shadow)"/>
 
   <!-- PDF Document Shape -->
-  <path d="M160 140 H 290 L 352 202 V 372 C 352 383 343 392 332 392 H 160 C 149 392 140 383 140 372 V 160 C 140 149 149 140 160 140 Z" 
+  <path d="M160 140 H 290 L 352 202 V 372 C 352 383 343 392 332 392 H 160 C 149 392 140 383 140 372 V 160 C 140 149 149 140 160 140 Z"
         fill="#1E1B4B" stroke="url(#borderGrad)" stroke-width="3.5" stroke-linejoin="round"/>
-  
+
   <!-- PDF Corner Fold -->
-  <path d="M 290 140 V 192 C 290 197 294 202 300 202 H 352 Z" 
+  <path d="M 290 140 V 192 C 290 197 294 202 300 202 H 352 Z"
         fill="#2E2868" stroke="url(#borderGrad)" stroke-width="2.5"/>
 
   <!-- Document Lines (Abstract Text) -->
@@ -53,9 +53,9 @@
     <!-- Circuit Connections -->
     <path d="M 230 290 L 260 260 L 305 275" stroke="#06B6D4" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
     <path d="M 260 260 L 285 220" stroke="#A855F7" stroke-width="3" stroke-linecap="round"/>
-    
+
     <!-- Spark / AI Star Center -->
-    <path d="M 285 240 Q 285 200 310 200 Q 285 200 285 160 Q 285 200 260 200 Q 285 200 285 240 Z" 
+    <path d="M 285 240 Q 285 200 310 200 Q 285 200 285 160 Q 285 200 260 200 Q 285 200 285 240 Z"
           fill="url(#accentGrad)" filter="url(#shadow)"/>
 
     <!-- Synapse Nodes -->
