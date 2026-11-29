@@ -211,6 +211,46 @@ class QuizAttemptEntity {
   }
 }
 
+class QuizAnswerEntity {
+  final String id;
+  final String attemptId;
+  final String questionId;
+  final String selectedAnswer;
+  final bool isCorrect;
+  final DateTime answeredAt;
+
+  QuizAnswerEntity({
+    required this.id,
+    required this.attemptId,
+    required this.questionId,
+    required this.selectedAnswer,
+    required this.isCorrect,
+    required this.answeredAt,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'attempt_id': attemptId,
+      'question_id': questionId,
+      'selected_answer': selectedAnswer,
+      'is_correct': isCorrect ? 1 : 0,
+      'answered_at': answeredAt.toUtc().toIso8601String(),
+    };
+  }
+
+  factory QuizAnswerEntity.fromMap(Map<String, dynamic> map) {
+    return QuizAnswerEntity(
+      id: map['id'] as String,
+      attemptId: map['attempt_id'] as String,
+      questionId: map['question_id'] as String,
+      selectedAnswer: map['selected_answer'] as String,
+      isCorrect: (map['is_correct'] as int? ?? 0) == 1,
+      answeredAt: DateTime.parse(map['answered_at'] as String),
+    );
+  }
+}
+
 class FlashcardEntity {
   final String id;
   final String? documentId;
@@ -271,6 +311,54 @@ class FlashcardEntity {
       repetitions: map['repetitions'] as int? ?? 0,
       easeFactor: (map['ease_factor'] as num? ?? 2.5).toDouble(),
       nextReviewAt: DateTime.parse(map['next_review_at'] as String),
+    );
+  }
+}
+
+class FlashcardReview {
+  final String id;
+  final String flashcardId;
+  final DateTime reviewedAt;
+  final int recallRating;
+  final int previousInterval;
+  final int nextInterval;
+  final DateTime nextReviewAt;
+  final bool wasCorrect;
+
+  FlashcardReview({
+    required this.id,
+    required this.flashcardId,
+    required this.reviewedAt,
+    required this.recallRating,
+    required this.previousInterval,
+    required this.nextInterval,
+    required this.nextReviewAt,
+    this.wasCorrect = true,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'flashcard_id': flashcardId,
+      'reviewed_at': reviewedAt.toUtc().toIso8601String(),
+      'recall_rating': recallRating,
+      'previous_interval': previousInterval,
+      'next_interval': nextInterval,
+      'next_review_at': nextReviewAt.toUtc().toIso8601String(),
+      'was_correct': wasCorrect ? 1 : 0,
+    };
+  }
+
+  factory FlashcardReview.fromMap(Map<String, dynamic> map) {
+    return FlashcardReview(
+      id: map['id'] as String,
+      flashcardId: map['flashcard_id'] as String,
+      reviewedAt: DateTime.parse(map['reviewed_at'] as String),
+      recallRating: map['recall_rating'] as int,
+      previousInterval: map['previous_interval'] as int,
+      nextInterval: map['next_interval'] as int,
+      nextReviewAt: DateTime.parse(map['next_review_at'] as String),
+      wasCorrect: (map['was_correct'] as int? ?? 1) == 1,
     );
   }
 }

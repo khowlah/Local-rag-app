@@ -8,7 +8,7 @@ abstract class DocumentProcessingContract {
   Future<DocumentEntity> importDocument(File sourceFile, {String? customTitle});
   Future<void> processDocument(String documentId, {void Function(double progress, String status)? onProgress});
   Future<void> deleteDocument(String documentId);
-  Future<void> reprocessDocument(String documentId);
+  Future<void> reprocessDocument(String documentId, {void Function(double progress, String status)? onProgress});
 }
 
 abstract class VectorStoreContract {

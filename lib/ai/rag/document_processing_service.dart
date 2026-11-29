@@ -200,8 +200,8 @@ class DocumentProcessingService implements DocumentProcessingContract {
   }
 
   @override
-  Future<void> reprocessDocument(String documentId) async {
+  Future<void> reprocessDocument(String documentId, {void Function(double progress, String status)? onProgress}) async {
     await _vectorStore.deleteByDocumentId(documentId);
-    await processDocument(documentId);
+    await processDocument(documentId, onProgress: onProgress);
   }
 }

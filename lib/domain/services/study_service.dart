@@ -417,3 +417,10 @@ class StudyService implements StudyServiceContract {
     return words.take(4).join(' ');
   }
 }
+
+extension StudyStringSnippetExtension on String {
+  String takeSnippet(int maxChars) {
+    if (length <= maxChars) return this;
+    return '${substring(0, maxChars)}...';
+  }
+}

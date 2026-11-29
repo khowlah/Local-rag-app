@@ -150,7 +150,7 @@ class PdfPageExtractor {
 
   String _extractDirectStrings(String raw) {
     final sb = StringBuffer();
-    final tjRegex = RegExp(r'\(([\u0600-\u06FFa-zA-Z0-9\s.,!?؟]{4,})\)\s*(?:Tj|\'|")');
+    final tjRegex = RegExp(r"\(([\u0600-\u06FFa-zA-Z0-9\s.,!?؟]{4,})\)\s*(?:Tj|'|\x22)");
     for (final m in tjRegex.allMatches(raw)) {
       sb.writeln(_unescapePdfString(m.group(1) ?? ''));
     }
