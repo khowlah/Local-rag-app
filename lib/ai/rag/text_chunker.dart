@@ -1,3 +1,5 @@
+import '../../core/utils/arabic_text_normalizer.dart';
+
 class ChunkData {
   final String content;
   final int pageStart;
@@ -28,7 +30,7 @@ class TextChunker {
     for (final page in pages) {
       final int pageNumber = page['pageNumber'] as int;
       final String pageId = page['pageId'] as String;
-      final String text = (page['text'] as String).trim();
+      final String text = ArabicTextNormalizer.fix((page['text'] as String).trim());
 
       if (text.isEmpty) continue;
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/utils/arabic_text_normalizer.dart';
 import '../../ai/rag/document_processing_service.dart';
 import '../../data/repositories/document_repository.dart';
 import '../../domain/entities/document_entity.dart';
@@ -262,7 +263,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        doc.title,
+                        ArabicTextNormalizer.fix(doc.title),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

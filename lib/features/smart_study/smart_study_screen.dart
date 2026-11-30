@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/arabic_text_normalizer.dart';
 import '../../data/repositories/document_repository.dart';
 import '../../data/repositories/study_repository.dart';
 import '../../domain/entities/document_entity.dart';
@@ -352,7 +353,7 @@ class _SmartStudyScreenState extends State<SmartStudyScreen> with SingleTickerPr
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    q.questionText,
+                    ArabicTextNormalizer.fix(q.questionText),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                 ),
@@ -395,7 +396,7 @@ class _SmartStudyScreenState extends State<SmartStudyScreen> with SingleTickerPr
             if (isSubmitted) ...[
               const Divider(),
               Text(
-                q.explanation,
+                ArabicTextNormalizer.fix(q.explanation),
                 style: TextStyle(fontSize: 12, color: Colors.indigo.shade900),
               ),
               const SizedBox(height: 4),
@@ -491,7 +492,7 @@ class _SmartStudyScreenState extends State<SmartStudyScreen> with SingleTickerPr
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      _isCardFlipped ? card.backText : card.frontText,
+                      ArabicTextNormalizer.fix(_isCardFlipped ? card.backText : card.frontText),
                       style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.5),
                       textAlign: TextAlign.center,
                     ),

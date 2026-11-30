@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import '../../core/database/app_database.dart';
+import '../../core/utils/arabic_linguistics.dart';
 import '../../domain/contracts/contracts.dart';
 import '../../domain/entities/document_entity.dart';
 
@@ -32,11 +33,16 @@ class LocalVectorStore implements VectorStoreContract {
   @override
   Future<List<Map<String, dynamic>>> searchSimilar(
     List<double> queryEmbedding, {
+    String? queryText,
     int topK = 3,
     double threshold = 0.20,
     List<String>? documentIds,
   }) async {
     final db = await _dbHelper.database;
+
+    final Set<String> expandedQueryTerms = (queryText != null && queryText.trim().isNotEmpty)
+        ? ArabicLinguistics.expandQuery(queryText)
+        : const {};
 
     // Fetch chunk embeddings
     String query = 'SELECT ce.chunk_id, ce.document_id, ce.embedding_data, dc.content, dc.page_start, dc.page_end, d.title as doc_title '
@@ -58,18 +64,35 @@ class LocalVectorStore implements VectorStoreContract {
       final String rawEmbedding = row['embedding_data'] as String;
       final List<dynamic> parsed = jsonDecode(rawEmbedding);
       final List<double> chunkVector = parsed.map((e) => (e as num).toDouble()).toList();
+      final String content = row['content'] as String;
 
-      final similarity = _cosineSimilarity(queryEmbedding, chunkVector);
+      final vectorSim = _cosineSimilarity(queryEmbedding, chunkVector);
+      final lexicalSim = expandedQueryTerms.isNotEmpty
+          ? ArabicLinguistics.scoreText(expandedQueryTerms, content)
+          : 0.0;
 
-      if (similarity >= threshold) {
+      // Hybrid combination of vector similarity and Arabic synonym/lexical matching
+      final hybridScore = expandedQueryTerms.isNotEmpty
+          ? (vectorSim * 0.35) + (lexicalSim * 0.65)
+          : vectorSim;
+
+      final finalScore = hybridScore > vectorSim ? hybridScore : vectorSim;
+
+      // Require either lexical evidence (or high vector similarity when no lexical terms)
+      // to avoid returning unrelated pages from 3-gram hash collisions.
+      final bool isRelevant = expandedQueryTerms.isNotEmpty
+          ? ((lexicalSim > 0.0 && finalScore >= threshold) || vectorSim >= 0.38)
+          : (vectorSim >= 0.35);
+
+      if (isRelevant) {
         scoredChunks.add({
           'chunk_id': row['chunk_id'] as String,
           'document_id': row['document_id'] as String,
           'document_title': row['doc_title'] as String,
-          'content': row['content'] as String,
+          'content': content,
           'page_start': row['page_start'] as int,
           'page_end': row['page_end'] as int,
-          'score': similarity,
+          'score': finalScore,
         });
       }
     }

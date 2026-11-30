@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../utils/arabic_text_normalizer.dart';
 
 class AppDatabase {
   static final AppDatabase _instance = AppDatabase._internal();
@@ -35,7 +36,78 @@ class AppDatabase {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onOpen: (db) async {
+        await _fixExistingReversedData(db);
+      },
     );
+  }
+
+  Future<void> _fixExistingReversedData(Database db) async {
+    try {
+      // 1. Fix document titles
+      final docs = await db.query('documents', columns: ['id', 'title']);
+      for (final doc in docs) {
+        final id = doc['id'] as String;
+        final title = doc['title'] as String? ?? '';
+        if (ArabicTextNormalizer.isVisuallyReversed(title)) {
+          final fixed = ArabicTextNormalizer.fix(title);
+          await db.update('documents', {'title': fixed}, where: 'id = ?', whereArgs: [id]);
+        }
+      }
+
+      // 2. Fix document pages
+      final pages = await db.query('document_pages', columns: ['id', 'extracted_text']);
+      for (final page in pages) {
+        final id = page['id'] as String;
+        final text = page['extracted_text'] as String? ?? '';
+        if (ArabicTextNormalizer.isVisuallyReversed(text)) {
+          final fixed = ArabicTextNormalizer.fix(text);
+          await db.update('document_pages', {'extracted_text': fixed}, where: 'id = ?', whereArgs: [id]);
+        }
+      }
+
+      // 3. Fix document chunks
+      final chunks = await db.query('document_chunks', columns: ['id', 'content']);
+      for (final chunk in chunks) {
+        final id = chunk['id'] as String;
+        final content = chunk['content'] as String? ?? '';
+        if (ArabicTextNormalizer.isVisuallyReversed(content)) {
+          final fixed = ArabicTextNormalizer.fix(content);
+          await db.update('document_chunks', {'content': fixed}, where: 'id = ?', whereArgs: [id]);
+        }
+      }
+
+      // 4. Fix messages
+      final messages = await db.query('messages', columns: ['id', 'content']);
+      for (final msg in messages) {
+        final id = msg['id'] as String;
+        final content = msg['content'] as String? ?? '';
+        if (ArabicTextNormalizer.isVisuallyReversed(content)) {
+          final fixed = ArabicTextNormalizer.fix(content);
+          await db.update('messages', {'content': fixed}, where: 'id = ?', whereArgs: [id]);
+        }
+      }
+
+      // 5. Fix message sources
+      final sources = await db.query('message_sources', columns: ['id', 'quoted_text', 'document_title']);
+      for (final src in sources) {
+        final id = src['id'] as String;
+        final quoted = src['quoted_text'] as String? ?? '';
+        final title = src['document_title'] as String? ?? '';
+        final updates = <String, dynamic>{};
+        if (ArabicTextNormalizer.isVisuallyReversed(quoted)) {
+          updates['quoted_text'] = ArabicTextNormalizer.fix(quoted);
+        }
+        if (ArabicTextNormalizer.isVisuallyReversed(title)) {
+          updates['document_title'] = ArabicTextNormalizer.fix(title);
+        }
+        if (updates.isNotEmpty) {
+          await db.update('message_sources', updates, where: 'id = ?', whereArgs: [id]);
+        }
+      }
+    } catch (_) {
+      // Best-effort database migration
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {

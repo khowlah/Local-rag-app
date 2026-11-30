@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
+import '../../core/utils/arabic_text_normalizer.dart';
 
 class ExtractedPage {
   final int pageNumber;
@@ -30,18 +32,122 @@ class PdfExtractionResult {
 class PdfPageExtractor {
   Future<PdfExtractionResult> extract(File pdfFile) async {
     final bytes = await pdfFile.readAsBytes();
-    final List<ExtractedPage> pages = [];
 
+    // 1. Primary engine: Syncfusion Flutter PDF (full spec: fonts, ToUnicode, FlateDecode)
     try {
-      // Decode content as latin1 to preserve raw byte sequences for stream parsing
+      final PdfDocument document = PdfDocument(inputBytes: bytes);
+      final PdfTextExtractor extractor = PdfTextExtractor(document);
+      final int count = document.pages.count;
+      final List<ExtractedPage> pages = [];
+      int totalTextLength = 0;
+
+      for (int i = 0; i < count; i++) {
+        String pageText = '';
+        try {
+          final List<TextLine> lines = extractor.extractTextLines(
+            startPageIndex: i,
+            endPageIndex: i,
+          );
+          if (lines.isNotEmpty) {
+            pageText = _assembleLinesInReadingOrder(lines);
+          } else {
+            pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
+          }
+        } catch (_) {
+          try {
+            pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
+          } catch (_) {
+            pageText = '';
+          }
+        }
+
+        final fixedText = ArabicTextNormalizer.fix(pageText.trim());
+        totalTextLength += fixedText.length;
+        pages.add(ExtractedPage(
+          pageNumber: i + 1,
+          text: fixedText,
+          isEmptyOrScanned: fixedText.length < 10,
+        ));
+      }
+
+      document.dispose();
+
+      if (pages.isNotEmpty) {
+        final bool hasArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(pages.map((p) => p.text).join(' '));
+        final bool needsOcr = totalTextLength < 10;
+
+        return PdfExtractionResult(
+          pages: pages,
+          pageCount: count > 0 ? count : 1,
+          needsOcr: needsOcr,
+          language: hasArabic ? 'ar' : 'en',
+        );
+      }
+    } catch (_) {
+      // If Syncfusion fails on corrupted/unusual headers, fall back to manual extraction
+    }
+
+    // 2. Fallback engine: Manual byte stream extraction
+    return _fallbackExtract(bytes);
+  }
+
+  /// Groups extracted PDF TextLines into visual rows (top-to-bottom) and orders
+  /// segments within each row RTL for Arabic or LTR for Latin text.
+  String _assembleLinesInReadingOrder(List<TextLine> lines) {
+    if (lines.isEmpty) return '';
+
+    final sorted = List<TextLine>.from(lines)
+      ..sort((a, b) => a.bounds.top.compareTo(b.bounds.top));
+
+    final List<List<TextLine>> rows = [];
+    const double rowTolerance = 6.0;
+
+    for (final line in sorted) {
+      if (line.text.trim().isEmpty) continue;
+      if (rows.isEmpty) {
+        rows.add([line]);
+      } else {
+        final lastRow = rows.last;
+        final avgTop = lastRow.map((l) => l.bounds.top).reduce((a, b) => a + b) / lastRow.length;
+        if ((line.bounds.top - avgTop).abs() <= rowTolerance) {
+          lastRow.add(line);
+        } else {
+          rows.add([line]);
+        }
+      }
+    }
+
+    final arabicRegex = RegExp(r'[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]');
+    final buffer = StringBuffer();
+
+    for (final row in rows) {
+      final rowHasArabic = row.any((l) => arabicRegex.hasMatch(l.text));
+      row.sort((a, b) => rowHasArabic
+          ? b.bounds.left.compareTo(a.bounds.left)
+          : a.bounds.left.compareTo(b.bounds.left));
+
+      final fixedParts = row
+          .map((l) => ArabicTextNormalizer.fix(l.text.trim()))
+          .where((t) => t.isNotEmpty)
+          .toList();
+
+      if (fixedParts.isNotEmpty) {
+        buffer.writeln(fixedParts.join(' '));
+      }
+    }
+
+    return buffer.toString().trim();
+  }
+
+  PdfExtractionResult _fallbackExtract(List<int> bytes) {
+    final List<ExtractedPage> pages = [];
+    try {
       final rawPdf = latin1.decode(bytes);
 
-      // Find all page objects in PDF
       final pageMatches = RegExp(r'/Type\s*/Page\b').allMatches(rawPdf);
       int estimatedPageCount = pageMatches.length;
       if (estimatedPageCount == 0) estimatedPageCount = 1;
 
-      // Extract text streams: Search for text within stream blocks (between 'stream' and 'endstream')
       final streamRegex = RegExp(r'stream[\r\n]+(.*?)[\r\n]+endstream', dotAll: true);
       final streamMatches = streamRegex.allMatches(rawPdf).toList();
 
@@ -57,14 +163,14 @@ class PdfPageExtractor {
           currentBuffer += (currentBuffer.isEmpty ? '' : '\n') + pageText.trim();
         }
 
-        // Divide streams into pages or detect form feed
         if (currentBuffer.length > 300 || match == streamMatches.last) {
-          extractedPageTexts.add(currentBuffer);
+          if (currentBuffer.trim().isNotEmpty) {
+            extractedPageTexts.add(currentBuffer.trim());
+          }
           currentBuffer = '';
         }
       }
 
-      // If streams didn't yield text, try regex for standard PDF string literal text: (text) Tj or [(text)] TJ
       if (extractedPageTexts.isEmpty) {
         final directText = _extractDirectStrings(rawPdf);
         if (directText.isNotEmpty) {
@@ -79,16 +185,16 @@ class PdfPageExtractor {
       int totalTextLength = 0;
       for (int i = 0; i < actualPageCount; i++) {
         final text = i < extractedPageTexts.length ? extractedPageTexts[i] : '';
-        totalTextLength += text.trim().length;
+        final fixedText = ArabicTextNormalizer.fix(text.trim());
+        totalTextLength += fixedText.length;
         pages.add(ExtractedPage(
           pageNumber: i + 1,
-          text: text,
-          isEmptyOrScanned: text.trim().length < 15,
+          text: fixedText,
+          isEmptyOrScanned: fixedText.length < 10,
         ));
       }
 
-      // If extracted text across the whole file is negligible, flag as needs OCR
-      final bool needsOcr = totalTextLength < 30;
+      final bool needsOcr = totalTextLength < 10;
       final bool hasArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(pages.map((p) => p.text).join(' '));
 
       return PdfExtractionResult(
@@ -97,8 +203,7 @@ class PdfPageExtractor {
         needsOcr: needsOcr,
         language: hasArabic ? 'ar' : 'en',
       );
-    } catch (e) {
-      // Fallback
+    } catch (_) {
       pages.add(ExtractedPage(pageNumber: 1, text: '', isEmptyOrScanned: true));
       return PdfExtractionResult(
         pages: pages,
@@ -122,18 +227,15 @@ class PdfPageExtractor {
   String _extractTextFromContentStream(String content) {
     final StringBuffer sb = StringBuffer();
 
-    // Look for BT ... ET (Begin Text ... End Text)
     final btEtRegex = RegExp(r'BT(.*?)ET', dotAll: true);
     for (final block in btEtRegex.allMatches(content)) {
       final blockText = block.group(1) ?? '';
 
-      // Match string literals (some text) Tj
       final tjRegex = RegExp(r'\((.*?)\)\s*Tj');
       for (final m in tjRegex.allMatches(blockText)) {
         sb.writeln(_unescapePdfString(m.group(1) ?? ''));
       }
 
-      // Match array strings [(some) (text)] TJ
       final arrayRegex = RegExp(r'\[(.*?)\]\s*TJ', dotAll: true);
       for (final m in arrayRegex.allMatches(blockText)) {
         final arrayContent = m.group(1) ?? '';

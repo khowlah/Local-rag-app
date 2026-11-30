@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../core/utils/arabic_text_normalizer.dart';
 import '../../domain/contracts/contracts.dart';
 import '../../domain/entities/document_entity.dart';
+import 'offline_dialogue_engine.dart';
 
 class LocalLLMService implements LLMServiceContract {
   String? serverUrl; // Optional local/dev server endpoint
@@ -50,26 +52,25 @@ class LocalLLMService implements LLMServiceContract {
   }
 
   String _synthesizeOfflineAnswer(String prompt, ExplanationStyle style) {
+    // Extract question if present
+    final questionMatch = RegExp(r'Question:\s*\n(.*?)(?=\n\nAnswer:|$)', dotAll: true).firstMatch(prompt);
+    final question = questionMatch != null ? questionMatch.group(1)?.trim() ?? '' : '';
+
     // Extract context block from prompt
     final contextMatch = RegExp(r'Context:\s*\n(.*?)(?=\n\nQuestion:|$)', dotAll: true).firstMatch(prompt);
-    final context = contextMatch != null ? contextMatch.group(1) ?? '' : prompt;
+    final rawContext = contextMatch != null ? contextMatch.group(1) ?? '' : prompt;
+    final context = ArabicTextNormalizer.fix(rawContext);
 
     if (context.trim().isEmpty) {
       return 'لم أتمكن من العثور على معلومات كافية في المستند للإجابة عن هذا السؤال بدقة وموثوقية.';
     }
 
-    final sentences = context
-        .split(RegExp(r'(?<=[.!?؟\n])\s+'))
-        .map((s) => s.trim())
-        .where((s) => s.length > 10)
-        .toList();
-
-    if (sentences.isEmpty) {
-      return context.trim();
-    }
-
-    final coreAnswer = sentences.take(3).join(' ');
-    return _formatStyle(coreAnswer, style);
+    return OfflineDialogueEngine.synthesizeGroundedAnswer(
+      question: question,
+      context: context,
+      results: const [],
+      style: style,
+    );
   }
 
   String _formatStyle(String baseAnswer, ExplanationStyle style) {

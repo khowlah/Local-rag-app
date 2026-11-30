@@ -15,8 +15,9 @@ abstract class VectorStoreContract {
   Future<void> saveChunks(List<DocumentChunkEntity> chunks);
   Future<List<Map<String, dynamic>>> searchSimilar(
     List<double> queryEmbedding, {
+    String? queryText,
     int topK = 3,
-    double threshold = 0.25,
+    double threshold = 0.20,
     List<String>? documentIds,
   });
   Future<void> deleteByDocumentId(String documentId);

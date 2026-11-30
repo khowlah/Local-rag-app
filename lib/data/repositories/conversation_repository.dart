@@ -92,4 +92,43 @@ class ConversationRepository {
     }
     return messages;
   }
+
+  Future<void> deleteConversation(String conversationId) async {
+    final db = await _dbHelper.database;
+    await db.delete('conversations', where: 'id = ?', whereArgs: [conversationId]);
+  }
+
+  Future<void> updateConversationTitle(String conversationId, String newTitle) async {
+    final db = await _dbHelper.database;
+    await db.update(
+      'conversations',
+      {'title': newTitle, 'updated_at': DateTime.now().toUtc().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [conversationId],
+    );
+  }
+
+  Future<void> linkDocumentToConversation(String conversationId, String documentId) async {
+    final db = await _dbHelper.database;
+    await db.insert(
+      'conversation_documents',
+      {
+        'id': '${conversationId}_$documentId',
+        'conversation_id': conversationId,
+        'document_id': documentId,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<List<String>> getDocumentIdsForConversation(String conversationId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'conversation_documents',
+      columns: ['document_id'],
+      where: 'conversation_id = ?',
+      whereArgs: [conversationId],
+    );
+    return rows.map((r) => r['document_id'] as String).toList();
+  }
 }

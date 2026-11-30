@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:uuid/uuid.dart';
+import '../../core/utils/arabic_text_normalizer.dart';
 import '../../data/repositories/achievement_repository.dart';
 import '../../data/repositories/document_repository.dart';
 import '../../data/repositories/study_repository.dart';
@@ -44,13 +45,14 @@ class StudyService implements StudyServiceContract {
 
     for (int i = 0; i < targetCount; i++) {
       final chunk = shuffledChunks[i];
+      final cleanChunkContent = ArabicTextNormalizer.fix(chunk.content);
       final qId = _uuid.v4();
-      final sentences = chunk.content
+      final sentences = cleanChunkContent
           .split(RegExp(r'(?<=[.!?؟\n])\s+'))
           .where((s) => s.trim().length > 15)
           .toList();
 
-      final keySentence = sentences.isNotEmpty ? sentences.first.trim() : chunk.content.trim();
+      final keySentence = sentences.isNotEmpty ? sentences.first.trim() : cleanChunkContent.trim();
 
       // Alternate question types: MCQ and True/False
       if (i % 2 == 0) {
@@ -187,7 +189,8 @@ class StudyService implements StudyServiceContract {
     final targetCount = min(count, chunks.length);
     for (int i = 0; i < targetCount; i++) {
       final chunk = chunks[i];
-      final sentences = chunk.content
+      final cleanChunkContent = ArabicTextNormalizer.fix(chunk.content);
+      final sentences = cleanChunkContent
           .split(RegExp(r'(?<=[.!?؟\n])\s+'))
           .where((s) => s.trim().length > 15)
           .toList();
